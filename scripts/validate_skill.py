@@ -8,6 +8,7 @@ Markdown links in the repository's README and evaluations.
 Requires PyYAML. Checks package structure only, not security-audit quality.
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -130,6 +131,25 @@ def link_errors(documents, boundary, noun):
     return errors
 
 
+def package_files(skill_dir):
+    """Walk a skill folder without following links: its Markdown files, and one error for each symlink.
+
+    The folder is installed by copying it, so it must not lean on anything outside itself, and a symlink can
+    point anywhere. This walk also decides what counts as Markdown, by lower-cased suffix, in one place:
+    rglob("*.md") is case-sensitive on Linux but not on Windows, and handles symlinked directories differently
+    across Python versions.
+    """
+    markdown, errors = [], []
+    for current, directories, files in os.walk(skill_dir):
+        for name in directories + files:
+            path = Path(current) / name
+            if path.is_symlink():
+                errors.append(f"{path.relative_to(skill_dir).as_posix()}: symlinks are not allowed in a skill package")
+            elif path.suffix.lower() == ".md" and path.is_file():
+                markdown.append(path)
+    return sorted(markdown), sorted(errors)
+
+
 def validate_skill(skill_dir):
     """Errors for one skill folder, with paths relative to it. The folder is the installable package."""
     errors = []
@@ -168,7 +188,9 @@ def validate_skill(skill_dir):
             errors.append(f"SKILL.md: {key} must be a string")
 
     # Every Markdown file in the folder is installed with the skill, so every one must keep its links inside it.
-    errors.extend(link_errors(sorted(skill_dir.rglob("*.md")), skill_dir, "package"))
+    markdown, symlinks = package_files(skill_dir)
+    errors.extend(symlinks)
+    errors.extend(link_errors(markdown, skill_dir, "package"))
     errors.extend(reference_errors(skill_dir, text))
     return errors
 
@@ -183,6 +205,9 @@ def validate(root):
     errors = []
     for folder in folders:
         prefix = folder.relative_to(root).as_posix()
+        if folder.is_symlink():
+            errors.append(f"{prefix}: skill folder must not be a symlink")
+            continue
         errors.extend(f"{prefix}/{error}" for error in validate_skill(folder))
     documents = [root / "README.md", *(root / "evaluations").rglob("*.md")]
     errors.extend(link_errors(documents, root, "repository"))
