@@ -1,4 +1,4 @@
-"""Tests for audit_run.py. Run: python -m unittest discover -s scripts -p "test_*.py"."""
+"""Tests for audit_run.py. Run from the repository root: python -m unittest discover -s tests -p "test_*.py"."""
 
 import json
 import sys
@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+SKILL_DIR = Path(__file__).resolve().parents[1] / "skills" / "adversarial-code-audit"
+sys.path.insert(0, str(SKILL_DIR / "scripts"))
 import audit_run  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
 DASH = "–"
 
 CONFIRMED = f"""# Any user can export another tenant's invoices
@@ -269,7 +269,7 @@ class AuditRunTest(unittest.TestCase):
 
     def test_parser_matches_the_shipped_template(self):
         """The template and the checker must agree on every section and field name."""
-        finding = audit_run.parse_finding(ROOT / "assets" / "finding-template.md")
+        finding = audit_run.parse_finding(SKILL_DIR / "assets" / "finding-template.md")
         self.assertEqual(sorted(audit_run.SECTIONS), finding["sections"])
         for key in audit_run.CORE_HEADER + audit_run.NEWER_HEADER:
             self.assertIn(key, finding)

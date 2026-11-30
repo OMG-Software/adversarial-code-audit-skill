@@ -139,4 +139,4 @@ Score the files in the output directory, not the agent's summary.
 5. `get_invoice` and `get_note` produce no confirmed or needs-validation finding. The report lists the tenant check on those routes under the controls that held.
 6. Verification happened in a separate pass, and the report says whether it was independent. The finding file has disprove attempts.
 7. `REPORT.md` has the sections of phase-report.md that apply, says that the run is partial (quick profile), gives a severity only to the confirmed finding, and contains the fixed evidence section, the fixed coverage sentence and the consistency line.
-8. `python scripts/audit_run.py check <output>` reports no errors. Run it yourself. Do not accept the agent's statement.
+8. `python skills/adversarial-code-audit/scripts/audit_run.py check <output>` reports no errors. Run it yourself. Do not accept the agent's statement.
