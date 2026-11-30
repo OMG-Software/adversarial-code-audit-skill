@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Validate this skill's metadata, local Markdown links and reference-file structure.
+"""Validate this repository's skill packages.
+
+For every skills/<name>/ folder: the SKILL.md metadata, the local Markdown links (which must stay inside
+the folder, because the folder is what gets installed) and the reference-file structure. Then the local
+Markdown links in the repository's README and evaluations.
 
 Requires PyYAML. Checks package structure only, not security-audit quality.
 """
@@ -76,10 +80,10 @@ def second_level_headings(text):
     return result
 
 
-def reference_errors(root, skill_text):
+def reference_errors(skill_dir, skill_text):
     """SKILL.md section 5 tells the agent to read named sections of these files, so their shape is a contract."""
     errors = []
-    references = root / "references"
+    references = skill_dir / "references"
     for prefix, expected in (("domain-", DOMAIN_SECTIONS), ("lang-", LANGUAGE_SECTIONS)):
         listed = set(re.findall(r"references/(" + prefix + r"[a-z0-9-]+\.md)", skill_text))
         for document in sorted(references.glob(prefix + "*.md")):
@@ -99,10 +103,37 @@ def reference_errors(root, skill_text):
     return errors
 
 
-def validate(root):
-    root = Path(root).resolve()
+def link_errors(documents, boundary, noun):
+    """Check local Markdown links: each must stay inside `boundary`, reach a file and name a real heading."""
     errors = []
-    skill = root / "SKILL.md"
+    for document in documents:
+        if not document.is_file():
+            continue
+        content = prose(document.read_text(encoding="utf-8-sig"))
+        for match in re.finditer(r"\[[^\]\n]+\]\(([^)\n]+)\)", content):
+            destination = match.group(1).strip()
+            # This package uses inline links with no optional title.
+            if destination.startswith("<") and destination.endswith(">"):
+                destination = destination[1:-1]
+            parts = urlsplit(destination)
+            if parts.scheme or parts.netloc:
+                continue
+            target = (document.parent / unquote(parts.path)).resolve() if parts.path else document
+            label = f"{document.relative_to(boundary).as_posix()}: {destination}"
+            if not target.is_relative_to(boundary):
+                errors.append(f"{label}: link leaves the {noun}")
+            elif not target.is_file():
+                errors.append(f"{label}: missing file")
+            elif parts.fragment and target.suffix.lower() == ".md":
+                if unquote(parts.fragment) not in anchors(target.read_text(encoding="utf-8-sig")):
+                    errors.append(f"{label}: missing heading anchor")
+    return errors
+
+
+def validate_skill(skill_dir):
+    """Errors for one skill folder, with paths relative to it. The folder is the installable package."""
+    errors = []
+    skill = skill_dir / "SKILL.md"
     if not skill.is_file():
         return ["SKILL.md is missing"]
     text = skill.read_text(encoding="utf-8-sig")
@@ -121,6 +152,8 @@ def validate(root):
     name = data.get("name")
     if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or len(name) > 64:
         errors.append("SKILL.md: name must use lowercase letters, digits and single hyphens, at most 64 characters")
+    elif name != skill_dir.name:
+        errors.append(f"SKILL.md: name {name!r} must match its folder name {skill_dir.name!r}")
     for key, limit in (("description", 1024), ("compatibility", 500)):
         value = data.get(key)
         if key == "compatibility" and key not in data:
@@ -134,37 +167,33 @@ def validate(root):
         if key in data and not isinstance(data[key], str):
             errors.append(f"SKILL.md: {key} must be a string")
 
-    markdown = [skill, root / "README.md"]
-    for directory in ("references", "assets", "evaluations"):
-        markdown.extend((root / directory).rglob("*.md"))
-    for document in markdown:
-        if not document.is_file():
-            continue
-        content = prose(document.read_text(encoding="utf-8-sig"))
-        for match in re.finditer(r"\[[^\]\n]+\]\(([^)\n]+)\)", content):
-            destination = match.group(1).strip()
-            # This package uses inline links with no optional title.
-            if destination.startswith("<") and destination.endswith(">"):
-                destination = destination[1:-1]
-            parts = urlsplit(destination)
-            if parts.scheme or parts.netloc:
-                continue
-            target = (document.parent / unquote(parts.path)).resolve() if parts.path else document
-            label = f"{document.relative_to(root)}: {destination}"
-            if not target.is_relative_to(root):
-                errors.append(f"{label}: link leaves the package")
-            elif not target.is_file():
-                errors.append(f"{label}: missing file")
-            elif parts.fragment and target.suffix.lower() == ".md":
-                if unquote(parts.fragment) not in anchors(target.read_text(encoding="utf-8-sig")):
-                    errors.append(f"{label}: missing heading anchor")
-    errors.extend(reference_errors(root, text))
+    markdown = [skill]
+    for directory in ("references", "assets"):
+        markdown.extend((skill_dir / directory).rglob("*.md"))
+    errors.extend(link_errors(markdown, skill_dir, "package"))
+    errors.extend(reference_errors(skill_dir, text))
+    return errors
+
+
+def validate(root):
+    """Validate every skills/<name>/ folder, then the links in the repository's own documents."""
+    root = Path(root).resolve()
+    skills = root / "skills"
+    folders = sorted(path for path in skills.iterdir() if path.is_dir()) if skills.is_dir() else []
+    if not folders:
+        return ["skills/: no skill folder found (expected skills/<name>/SKILL.md)"]
+    errors = []
+    for folder in folders:
+        prefix = folder.relative_to(root).as_posix()
+        errors.extend(f"{prefix}/{error}" for error in validate_skill(folder))
+    documents = [root / "README.md", *(root / "evaluations").rglob("*.md")]
+    errors.extend(link_errors(documents, root, "repository"))
     return errors
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print("Usage: python scripts/validate_skill.py <skill-directory>", file=sys.stderr)
+        print("Usage: python scripts/validate_skill.py <repository-root>", file=sys.stderr)
         sys.exit(2)
     problems = validate(sys.argv[1])
     for problem in problems:

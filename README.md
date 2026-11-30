@@ -28,9 +28,9 @@ A finding here is a demonstrated boundary failure: a lower-trust actor crosses a
 
 ## Installation
 
-Copy `SKILL.md`, `references/`, `assets/` and `scripts/audit_run.py` into your agent's skills directory, for example `~/.claude/skills/adversarial-code-audit/` for Claude Code. `audit_run.py` is an optional helper that needs Python 3.10 or later: it checks a finished run, counts coverage and exports JSON and SARIF.
+Copy or symlink the folder `skills/adversarial-code-audit/` into your agent's skills directory: `~/.claude/skills/adversarial-code-audit/` for Claude Code for all projects, or `<repo>/.claude/skills/adversarial-code-audit/` for one project. The folder is self-contained. `scripts/audit_run.py` inside it is an optional helper that needs Python 3.10 or later: it checks a finished run, counts coverage and exports JSON and SARIF.
 
-Leave `evaluations/` out of an installed copy. It holds the scoring rubric, and fixtures that contain hostile instructions on purpose.
+Nothing outside `skills/` belongs in an installed copy. In particular `evaluations/` holds the scoring rubric, and fixtures that contain hostile instructions on purpose.
 
 ## Usage
 
@@ -45,20 +45,28 @@ Full audits write their state and `REPORT.md` to `security-audit/<repo-name>/run
 
 ## Repository layout
 
-| Path | Contents |
-|---|---|
-| `SKILL.md` | Entry point: modes, tiers, safety rules, workflow, finding contract |
-| `references/phase-*.md` | One file per workflow phase |
-| `references/focused.md` | Focused and diff-review workflow |
-| `references/execution.md` | Isolation levels, sandbox detection and recipes, cleanup rules |
-| `references/domain-*.md`, `references/lang-*.md` | Domain and language guidance |
-| `assets/finding-template.md` | Template for one finding file per root cause |
-| `assets/plan-template.md` | Template for `plan.md`, the control record of a run |
-| `scripts/audit_run.py` | Optional helper: checks a run directory, counts coverage, exports JSON and SARIF |
-| `evaluations/` | Behavioural test cases for maintainers (not part of an audit) |
-| `scripts/validate_skill.py` | Checks frontmatter, local links and the shape of the reference files |
-| `scripts/test_audit_run.py` | Unit tests for the helper |
-| `CHANGELOG.md` | What changed in each version |
+Only `skills/adversarial-code-audit/` is the skill: it holds the files the agent reads and runs during an audit. Everything else is for people who maintain it.
+
+```
+skills/adversarial-code-audit/       # the skill: this folder is what gets installed
+├── SKILL.md                         # entry point: modes, tiers, safety rules, workflow, finding contract
+├── references/
+│   ├── phase-*.md                   # one file per workflow phase
+│   ├── focused.md                   # Focused and diff-review workflow
+│   ├── execution.md                 # isolation levels, sandbox detection and recipes, cleanup rules
+│   ├── domain-*.md                  # domain guidance
+│   └── lang-*.md                    # language guidance
+├── assets/
+│   ├── finding-template.md          # template for one finding file per root cause
+│   └── plan-template.md             # template for plan.md, the control record of a run
+└── scripts/
+    └── audit_run.py                 # optional helper: checks a run directory, counts coverage, exports JSON and SARIF
+evaluations/                         # behavioural test cases for maintainers (not part of an audit)
+scripts/validate_skill.py            # checks frontmatter, local links and the shape of the reference files
+tests/test_audit_run.py              # unit tests for the helper
+.github/workflows/validate.yml       # runs the validator and the tests on every pull request
+CHANGELOG.md                         # what changed in each version
+```
 
 ## Maintaining the skill
 
@@ -67,14 +75,14 @@ python scripts/validate_skill.py .
 ```
 
 ```bash
-python -m unittest discover -s scripts -p "test_*.py"
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
-The validator needs PyYAML and checks structure only. Both commands run in CI on every pull request. For behaviour, run the cases in [evaluations/README.md](evaluations/README.md) with a fresh agent. Keep `evaluations/evaluator-only/` out of the evaluated agent's workspace.
+Run both from the repository root. The validator needs PyYAML and checks structure only: for each `skills/<name>/` folder it checks the frontmatter (the `name` must match the folder), that local links stay inside the folder, and the shape of the reference files. Both commands run in CI on every pull request. For behaviour, run the cases in [evaluations/README.md](evaluations/README.md) with a fresh agent. Keep `evaluations/evaluator-only/` out of the evaluated agent's workspace.
 
 ## Known limits
 
-- The Windows Sandbox recipe and the container user flags in `references/execution.md` follow the tools' documentation. They have not been run as part of this project. The skill tells the agent to check each sandbox control before it relies on one.
+- The Windows Sandbox recipe and the container user flags in `skills/adversarial-code-audit/references/execution.md` follow the tools' documentation. They have not been run as part of this project. The skill tells the agent to check each sandbox control before it relies on one.
 - The version ranges in the language files stop at about mid-2025. The skill treats a version-specific statement about a newer release as a lead to check, not as a fact.
 - No language file exists yet for Dart, Elixir, Erlang, Perl, Solidity or Zig. The audit continues without one and says so.
 - The evaluations do not yet cover resuming a run, carrying findings across runs, chains, or real target execution in a sandbox.
