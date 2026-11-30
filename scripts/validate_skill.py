@@ -199,15 +199,20 @@ def validate(root):
     """Validate every skills/<name>/ folder, then the links in the repository's own documents."""
     root = Path(root).resolve()
     skills = root / "skills"
-    folders = sorted(path for path in skills.iterdir() if path.is_dir()) if skills.is_dir() else []
-    if not folders:
+    if skills.is_symlink():
+        return ["skills/: must be a real directory, not a symlink"]
+    errors, folders = [], []
+    # Test for a symlink before asking is_dir(): is_dir() follows links, so it would hide a dangling symlink
+    # or one that points at a file.
+    for entry in (sorted(skills.iterdir()) if skills.is_dir() else []):
+        if entry.is_symlink():
+            errors.append(f"{entry.relative_to(root).as_posix()}: skill folder must not be a symlink")
+        elif entry.is_dir():
+            folders.append(entry)
+    if not folders and not errors:
         return ["skills/: no skill folder found (expected skills/<name>/SKILL.md)"]
-    errors = []
     for folder in folders:
         prefix = folder.relative_to(root).as_posix()
-        if folder.is_symlink():
-            errors.append(f"{prefix}: skill folder must not be a symlink")
-            continue
         errors.extend(f"{prefix}/{error}" for error in validate_skill(folder))
     documents = [root / "README.md", *(root / "evaluations").rglob("*.md")]
     errors.extend(link_errors(documents, root, "repository"))

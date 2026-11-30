@@ -75,6 +75,21 @@ class PackageBoundaryTests(unittest.TestCase):
         self.link(self.skill, elsewhere, directory=True)
         self.assert_reported("skills/demo: skill folder must not be a symlink")
 
+    def test_a_symlinked_skills_directory_is_reported(self):
+        elsewhere = self.root / "elsewhere" / "skills"
+        elsewhere.parent.mkdir()
+        shutil.move(str(self.root / "skills"), str(elsewhere))
+        self.link(self.root / "skills", elsewhere, directory=True)
+        self.assert_reported("skills/: must be a real directory")
+
+    def test_dangling_and_file_symlinks_in_skills_are_reported(self):
+        """is_dir() follows links, so these two used to be filtered out before any symlink check."""
+        self.link(self.root / "skills" / "dangling", self.root / "nowhere")
+        self.link(self.root / "skills" / "to-file", self.outside / "notes.md")
+        for name in ("dangling", "to-file"):
+            with self.subTest(name):
+                self.assert_reported(f"skills/{name}: skill folder must not be a symlink")
+
 
 if __name__ == "__main__":
     unittest.main()

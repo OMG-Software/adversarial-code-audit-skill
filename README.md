@@ -79,7 +79,7 @@ python scripts/validate_skill.py .
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-Run both from the repository root. The validator and its tests need PyYAML. The validator checks structure only: for each `skills/<name>/` folder it checks the frontmatter (the `name` must match the folder), that the folder holds no symlinks, that local links in every Markdown file stay inside the folder, and the shape of the reference files. Both commands run in CI on every pull request. For behaviour, run the cases in [evaluations/README.md](evaluations/README.md) with a fresh agent. Keep `evaluations/evaluator-only/` out of the evaluated agent's workspace.
+Run both from the repository root. The validator and its tests need PyYAML. The validator checks structure only: for each `skills/<name>/` folder it checks the frontmatter (the `name` must match the folder), that `skills/` and the folder hold no symlinks, that local links in every Markdown file stay inside the folder, and the shape of the reference files. Both commands run in CI on every pull request. For behaviour, run the cases in [evaluations/README.md](evaluations/README.md) with a fresh agent. Keep `evaluations/evaluator-only/` out of the evaluated agent's workspace.
 
 ## Known limits
 

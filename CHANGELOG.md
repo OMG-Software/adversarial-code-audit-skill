@@ -6,7 +6,7 @@
 
 - **Repository layout.** The skill now lives in `skills/adversarial-code-audit/`: `SKILL.md`, `references/`, `assets/` and `scripts/audit_run.py`. Everything else is for maintainers: `scripts/validate_skill.py`, `tests/`, `evaluations/`, `CHANGELOG.md` and CI. To install, copy that one folder instead of choosing files. The skill's contents are unchanged apart from the next item.
 - SKILL.md no longer has section 10, "Maintaining this skill". It named repository files that an installed skill does not have. The same commands are in the README.
-- The validator takes the repository root and checks each `skills/<name>/` folder as a package: the links in every Markdown file must stay inside the folder, the folder must hold no symlinks, and `name` must match the folder name. The helper's unit tests moved to `tests/`, and the validator has its own.
+- The validator takes the repository root and checks each `skills/<name>/` folder as a package: the links in every Markdown file must stay inside the folder, `skills/` and the folder must hold no symlinks, and `name` must match the folder name. The helper's unit tests moved to `tests/`, and the validator has its own.
 
 ## 0.11.0 – 2026-11-11
 
