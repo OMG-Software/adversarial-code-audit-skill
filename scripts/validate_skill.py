@@ -167,10 +167,8 @@ def validate_skill(skill_dir):
         if key in data and not isinstance(data[key], str):
             errors.append(f"SKILL.md: {key} must be a string")
 
-    markdown = [skill]
-    for directory in ("references", "assets"):
-        markdown.extend((skill_dir / directory).rglob("*.md"))
-    errors.extend(link_errors(markdown, skill_dir, "package"))
+    # Every Markdown file in the folder is installed with the skill, so every one must keep its links inside it.
+    errors.extend(link_errors(sorted(skill_dir.rglob("*.md")), skill_dir, "package"))
     errors.extend(reference_errors(skill_dir, text))
     return errors
 
